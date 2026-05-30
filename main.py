@@ -7,7 +7,6 @@ import time
 
 app = Flask(__name__)
 
-# Simple HTML page to show the stream
 HTML = """
 <html>
   <head><title>Raspberry Pi Camera MJPEG</title></head>
@@ -18,12 +17,11 @@ HTML = """
 </html>
 """
 
-# Initialize camera
 picam2 = Picamera2()
 config = picam2.create_preview_configuration({"size": (640, 480)})
 picam2.configure(config)
 picam2.start()
-time.sleep(0.2)  # camera warm-up
+time.sleep(0.2) # TOok a whil for the camera to start, sometimes it would fail to appear when the webserver starts
 
 def generate_mjpeg():
     while True:
@@ -50,6 +48,5 @@ def stream():
                     mimetype='multipart/x-mixed-replace; boundary=frame')
 
 if __name__ == '__main__':
-    # Run on all interfaces port 8000
     app.run(host='0.0.0.0', port=8000, threaded=True)
 
