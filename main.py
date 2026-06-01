@@ -24,6 +24,7 @@ HTML = """
   <body>
     <div id="wrap">
       <button onclick="toggleFullscreen()">Fullscreen</button>
+      <a href="{{ url_for('ocr_page') }}" style="color:#6cf;margin-left:1em;">OCR view</a>
       <img id="stream" src="{{ url_for('stream') }}" width="{{ width }}" height="{{ height }}" />
     </div>
     <script>
@@ -35,6 +36,70 @@ HTML = """
           document.exitFullscreen();
         }
       }
+    </script>
+  </body>
+</html>
+"""
+
+OCR_HTML = """
+<html>
+  <head>
+    <title>Camera OCR</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+      body { margin: 0; background: #111; color: #eee; font-family: sans-serif; }
+      #layout { display: flex; flex-wrap: wrap; gap: 1em; padding: 1em; }
+      #stream { max-width: 100%; height: auto; border: 1px solid #333; }
+      #panel { flex: 1; min-width: 280px; }
+      #status { color: #6cf; font-size: 0.9em; margin-bottom: 0.5em; }
+      #text { white-space: pre-wrap; background: #000; padding: 0.75em;
+              border: 1px solid #333; min-height: 8em; }
+    </style>
+  </head>
+  <body>
+    <div id="layout">
+      <img id="stream" src="{{ url_for('stream') }}" width="{{ width }}" height="{{ height }}"
+           crossorigin="anonymous" />
+      <div id="panel">
+        <a href="{{ url_for('index') }}" style="color:#6cf;">&larr; Stream</a>
+        <div id="status">Loading OCR engine…</div>
+        <div id="text"></div>
+      </div>
+    </div>
+    <canvas id="canvas" style="display:none;"></canvas>
+    <script>
+      const INTERVAL_MS = 2000;   // pause between OCR passes
+      const img = document.getElementById('stream');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const statusEl = document.getElementById('status');
+      const textEl = document.getElementById('text');
+
+      (async () => {
+        // Single reusable worker so the model loads once, not per frame.
+        const worker = await Tesseract.createWorker('eng');
+        statusEl.textContent = 'Ready — scanning…';
+
+        async function scan() {
+          if (img.naturalWidth) {
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            ctx.drawImage(img, 0, 0);   // grab the current live frame
+            try {
+              const { data } = await worker.recognize(canvas);
+              const t = data.text.trim();
+              if (t) {
+                textEl.textContent = t;
+                statusEl.textContent = 'Scanned ' + new Date().toLocaleTimeString();
+              }
+            } catch (e) {
+              statusEl.textContent = 'OCR error: ' + e;
+            }
+          }
+          setTimeout(scan, INTERVAL_MS);   // schedule next pass after this one finishes
+        }
+        scan();
+      })();
     </script>
   </body>
 </html>
@@ -106,6 +171,10 @@ def generate_mjpeg():
 @app.route('/')
 def index():
     return render_template_string(HTML, width=RESOLUTION[0], height=RESOLUTION[1])
+
+@app.route('/ocr')
+def ocr_page():
+    return render_template_string(OCR_HTML, width=RESOLUTION[0], height=RESOLUTION[1])
 
 @app.route('/stream')
 def stream():

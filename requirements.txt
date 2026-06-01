@@ -1,0 +1,10 @@
+# Python packages (pip install -r requirements.txt)
+flask
+pillow
+
+# System package (NOT pip) — install on the Raspberry Pi with apt:
+#   sudo apt install -y python3-picamera2
+# picamera2 ships with Raspberry Pi OS / is apt-installed, not via pip.
+#
+# OCR runs client-side in the browser via Tesseract.js (loaded from a CDN
+# on the /ocr page), so no server-side OCR dependency is needed.
