@@ -25,6 +25,7 @@ HTML = """
     <div id="wrap">
       <button onclick="toggleFullscreen()">Fullscreen</button>
       <a href="{{ url_for('ocr_page') }}" style="color:#6cf;margin-left:1em;">OCR view</a>
+      <a href="{{ url_for('vr_page') }}" style="color:#6cf;margin-left:1em;">VR view</a>
       <img id="stream" src="{{ url_for('stream') }}" width="{{ width }}" height="{{ height }}" />
     </div>
     <script>
@@ -105,6 +106,73 @@ OCR_HTML = """
 </html>
 """
 
+VR_HTML = """
+<html>
+  <head>
+    <title>Camera VR</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; color: #fff;
+                   font-family: sans-serif; overflow: hidden; }
+      /* Two eyes side by side; a thin gap marks the centre for the headset. */
+      #eyes { display: flex; width: 100vw; height: 100vh; }
+      .eye { flex: 1 1 50%; height: 100%; display: flex;
+             align-items: center; justify-content: center; overflow: hidden; }
+      .eye:first-child { border-right: 2px solid #000; }
+      .eye canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
+      #bar { position: fixed; top: 0; left: 0; right: 0; padding: 0.5em;
+             text-align: center; background: rgba(0,0,0,0.5); z-index: 10; }
+      #bar a, #bar button { color: #6cf; margin: 0 0.5em; }
+      /* Hide the toolbar once we go fullscreen so it doesn't split the view. */
+      :fullscreen #bar { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <a href="{{ url_for('index') }}">&larr; Stream</a>
+      <button onclick="enterVR()">Enter VR (fullscreen)</button>
+    </div>
+    <div id="eyes">
+      <div class="eye"><canvas id="left"></canvas></div>
+      <div class="eye"><canvas id="right"></canvas></div>
+    </div>
+    <!-- One live source feeds both eyes, keeping them perfectly in sync
+         and using a single stream connection. -->
+    <img id="src" src="{{ url_for('stream') }}" crossorigin="anonymous" style="display:none;" />
+    <script>
+      const src = document.getElementById('src');
+      const left = document.getElementById('left');
+      const right = document.getElementById('right');
+      const lctx = left.getContext('2d');
+      const rctx = right.getContext('2d');
+
+      function draw() {
+        const w = src.naturalWidth, h = src.naturalHeight;
+        if (w && h) {
+          if (left.width !== w) { left.width = right.width = w; left.height = right.height = h; }
+          lctx.drawImage(src, 0, 0);
+          rctx.drawImage(src, 0, 0);
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+
+      function enterVR() {
+        const el = document.documentElement;
+        if (!document.fullscreenElement) {
+          el.requestFullscreen();
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } else {
+          document.exitFullscreen();
+        }
+      }
+    </script>
+  </body>
+</html>
+"""
+
 picam2 = Picamera2()
 # Stream at 1080p. Swap to a smaller (w, h) tuple for a faster stream,
 # or picam2.sensor_resolution for the sensor's native full resolution.
@@ -175,6 +243,10 @@ def index():
 @app.route('/ocr')
 def ocr_page():
     return render_template_string(OCR_HTML, width=RESOLUTION[0], height=RESOLUTION[1])
+
+@app.route('/vr')
+def vr_page():
+    return render_template_string(VR_HTML, width=RESOLUTION[0], height=RESOLUTION[1])
 
 @app.route('/stream')
 def stream():
